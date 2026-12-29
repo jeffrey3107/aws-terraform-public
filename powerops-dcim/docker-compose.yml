@@ -1,0 +1,99 @@
+# Local dependencies for PowerOps DCIM. Bound to loopback only.
+name: powerops
+
+x-app: &app
+  profiles: [app]
+  restart: on-failure
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 512m
+
+# The restricted login: it can read and write rows but not change the schema.
+x-settings: &settings
+  ConnectionStrings__PowerOps: "Server=sqlserver,1433;Database=PowerOps;User Id=powerops_app;Password=${POWEROPS_APP_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+  RabbitMq__Host: rabbitmq
+  RabbitMq__Password: ${RABBITMQ_PASSWORD}
+  # Demo sign-in only works in Development. This stack is for one computer, not for a server.
+  ASPNETCORE_ENVIRONMENT: Development
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    # Microsoft publishes x86-64 only. Docker Desktop emulates it on Apple Silicon.
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?run scripts/make-env.sh first}
+      MSSQL_MEMORY_LIMIT_MB: "2048"
+      POWEROPS_APP_PASSWORD: ${POWEROPS_APP_PASSWORD:?run scripts/make-env.sh first}
+    ports:
+      - "127.0.0.1:${MSSQL_PORT:-14330}:1433"
+    mem_limit: 3g
+    volumes:
+      - sqldata:/var/opt/mssql
+      - ./sql:/sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  rabbitmq:
+    image: rabbitmq:4.2-management-alpine
+    # A fixed name, because RabbitMQ stores its data under the host name.
+    hostname: powerops-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: powerops
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?run scripts/make-env.sh first}
+      RABBITMQ_DEFAULT_VHOST: powerops
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:15672:15672"
+    mem_limit: 512m
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  # The app itself. Only scripts/up-app.sh starts these. The images come from aws-images/powerops-dcim.
+  migrate:
+    <<: *app
+    image: powerops-api:local
+    command: [migrate]
+    restart: "no"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Admin: "Server=sqlserver,1433;Database=PowerOps;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True"
+    healthcheck: { disable: true }
+    depends_on:
+      sqlserver: { condition: service_healthy }
+  api:
+    <<: *app
+    image: powerops-api:local
+    environment: *settings
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+  worker:
+    <<: *app
+    image: powerops-worker:local
+    environment: *settings
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      rabbitmq: { condition: service_healthy }
+  web:
+    <<: *app
+    image: powerops-web:local
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      api: { condition: service_healthy }
+volumes:
+  sqldata:
+  rabbitdata:

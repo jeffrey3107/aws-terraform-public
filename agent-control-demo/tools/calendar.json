@@ -1,0 +1,161 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Google Calendar, narrowed",
+    "version": "1.0.0",
+    "description": "Only two operations on the user's primary calendar. No delete, no edit, and no attendees, so nothing here can email anyone."
+  },
+  "servers": [
+    {
+      "url": "https://www.googleapis.com/calendar/v3"
+    }
+  ],
+  "paths": {
+    "/calendars/primary/events": {
+      "get": {
+        "operationId": "list_events",
+        "summary": "List events",
+        "description": "List events on the user's own calendar between two times.",
+        "parameters": [
+          {
+            "name": "timeMin",
+            "in": "query",
+            "required": true,
+            "description": "RFC 3339 start of the range, with offset",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeMax",
+            "in": "query",
+            "required": true,
+            "description": "RFC 3339 end of the range, with offset",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "singleEvents",
+            "in": "query",
+            "required": true,
+            "description": "Always true, so repeating events appear on each date",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Optional words to search for",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "maxResults",
+            "in": "query",
+            "required": false,
+            "description": "At most 50",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching events",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "create_event",
+        "summary": "Create an event",
+        "description": "Create one event on the user's own calendar. It cannot invite other people.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "summary",
+                  "start",
+                  "end"
+                ],
+                "properties": {
+                  "summary": {
+                    "type": "string",
+                    "description": "Title"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "location": {
+                    "type": "string"
+                  },
+                  "start": {
+                    "type": "object",
+                    "description": "Start",
+                    "required": [
+                      "dateTime",
+                      "timeZone"
+                    ],
+                    "properties": {
+                      "dateTime": {
+                        "type": "string",
+                        "description": "RFC 3339 date and time with offset, for example 2027-01-15T14:00:00-05:00"
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "description": "IANA time zone, for example America/New_York"
+                      }
+                    }
+                  },
+                  "end": {
+                    "type": "object",
+                    "description": "End",
+                    "required": [
+                      "dateTime",
+                      "timeZone"
+                    ],
+                    "properties": {
+                      "dateTime": {
+                        "type": "string",
+                        "description": "RFC 3339 date and time with offset, for example 2027-01-15T14:00:00-05:00"
+                      },
+                      "timeZone": {
+                        "type": "string",
+                        "description": "IANA time zone, for example America/New_York"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The created event",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

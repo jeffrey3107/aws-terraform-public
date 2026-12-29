@@ -1,0 +1,14 @@
+auth0_domain             = "dev-REPLACE.us.auth0.com"
+google_client_id         = "REPLACE.apps.googleusercontent.com"
+google_client_secret_arn = "arn:aws:secretsmanager:us-east-1:REPLACE:secret:agent-control-demo/google-REPLACE"
+claude_key_secret_arn    = "arn:aws:secretsmanager:us-east-1:REPLACE:secret:agent-control-demo/claude-REPLACE"
+permissions_boundary     = "arn:aws:iam::REPLACE:policy/agent-control-demo-boundary"
+
+# Only for the Claude app, and only in an Auth0 tenant nothing else uses. See README.md, step 5.
+# claude_connector = true
+
+# Add after the apply that follows. See README.md, step 5.
+# auth0_portal = {
+#   client_id  = "REPLACE"
+#   secret_arn = "arn:aws:secretsmanager:us-east-1:REPLACE:secret:agent-control-demo/auth0-portal-REPLACE"
+# }
